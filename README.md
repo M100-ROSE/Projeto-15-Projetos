@@ -1,10 +1,10 @@
-# Sistema de Gestão de Projetos - Projeto 15
+﻿# Sistema de Gestão de Projetos - Projeto 15
 
 ## Descrição
 Sistema completo para gestão de projetos com módulos de **Tarefas, Equipes, Prazos e Acompanhamento de Entregas**.
 
 ## Tecnologias
-- **Frontend:** React 18 + Bootstrap 5
+- **Frontend:** React 18 + CSS próprio
 - **Backend:** Node.js + Express + MongoDB (Mongoose)
 - **API:** RESTful com JWT
 - **Testes:** Jest + Supertest
