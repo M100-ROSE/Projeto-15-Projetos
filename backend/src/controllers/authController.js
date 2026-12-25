@@ -1,4 +1,4 @@
-const User = require('../models/userModel');
+﻿const User = require('../models/userModel');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 
@@ -21,7 +21,7 @@ exports.login = async (req, res) => {
     // Gerar token JWT
     const token = jwt.sign(
       { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
+      (process.env.JWT_SECRET || 'dev-secret-portfolio'),
       { expiresIn: '1h' }
     );
     
@@ -66,7 +66,7 @@ exports.register = async (req, res) => {
     // Gerar token
     const token = jwt.sign(
       { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
+      (process.env.JWT_SECRET || 'dev-secret-portfolio'),
       { expiresIn: '1h' }
     );
     
