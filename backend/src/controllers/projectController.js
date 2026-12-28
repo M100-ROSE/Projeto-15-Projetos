@@ -1,78 +1,90 @@
 const Project = require('../models/projectModel');
-const Task = require('../models/taskModel');
-const TeamMember = require('../models/teamMemberModel');
+const { isValidObjectId, pick, handleError } = require('../utils/http');
 
-// GET /api/projects - Listar todos os projetos
-exports.getAllProjects = async (req, res) => {
+const PROJECT_FIELDS = [
+  'name',
+  'description',
+  'status',
+  'startDate',
+  'endDate',
+  'budget',
+];
+
+exports.getAllProjects = async (request, h) => {
   try {
-    const projects = await Project.find({}).sort({ createdAt: -1 });
-    res.json(projects);
+    const projects = await Project.find({})
+      .populate('createdBy', 'name email')
+      .sort({ createdAt: -1 });
+    return projects;
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar projetos' });
+    return handleError(h, error, 'Erro ao listar projetos');
   }
 };
 
-// POST /api/projects - Criar novo projeto
-exports.createProject = async (req, res) => {
+exports.createProject = async (request, h) => {
   try {
-    const { name, description, startDate, endDate, budget, createdBy } = req.body;
-    
-    const project = new Project({
-      name,
-      description,
-      status: 'ativo',
-      startDate,
-      endDate,
-      budget,
-      createdBy,
-    });
-    
+    const projectData = pick(request.payload, PROJECT_FIELDS);
+    projectData.status = 'ativo';
+    projectData.createdBy = request.user.id;
+    const project = new Project(projectData);
     const saved = await project.save();
-    res.status(201).json(saved);
+    return h.response(saved).code(201);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(h, error, 'Erro ao criar projeto');
   }
 };
 
-// GET /api/projects/:id - Buscar projeto por ID
-exports.getProjectById = async (req, res) => {
+exports.getProjectById = async (request, h) => {
   try {
-    const { id } = req.params;
-    const project = await Project.findById(id);
-    if (!project) {
-      return res.status(404).json({ error: 'Projeto não encontrado' });
+    const { id } = request.params;
+    if (!isValidObjectId(id)) {
+      return h.response({ error: 'ID inválido' }).code(400);
     }
-    res.json(project);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar projeto' });
-  }
-};
-
-// PUT /api/projects/:id - Atualizar projeto
-exports.updateProject = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
-    const project = await Project.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
+    const project = await Project.findById(id)
+      .populate('createdBy', 'name email')
+      .populate('teamMembers', 'name email role')
+      .populate('tasks', 'title status priority dueDate');
     if (!project) {
-      return res.status(404).json({ error: 'Projeto não encontrado' });
+      return h.response({ error: 'Projeto não encontrado' }).code(404);
     }
-    res.json(project);
+    return project;
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(h, error, 'Erro ao buscar projeto');
   }
 };
 
-// DELETE /api/projects/:id - Remover projeto
-exports.deleteProject = async (req, res) => {
+exports.updateProject = async (request, h) => {
   try {
-    const { id } = req.params;
+    const { id } = request.params;
+    if (!isValidObjectId(id)) {
+      return h.response({ error: 'ID inválido' }).code(400);
+    }
+    const updateData = pick(request.payload, PROJECT_FIELDS);
+    const project = await Project.findByIdAndUpdate(id, updateData, {
+      new: true,
+      runValidators: true,
+    }).populate('createdBy', 'name email');
+    if (!project) {
+      return h.response({ error: 'Projeto não encontrado' }).code(404);
+    }
+    return project;
+  } catch (error) {
+    return handleError(h, error, 'Erro ao atualizar projeto');
+  }
+};
+
+exports.deleteProject = async (request, h) => {
+  try {
+    const { id } = request.params;
+    if (!isValidObjectId(id)) {
+      return h.response({ error: 'ID inválido' }).code(400);
+    }
     const project = await Project.findByIdAndDelete(id);
     if (!project) {
-      return res.status(404).json({ error: 'Projeto não encontrado' });
+      return h.response({ error: 'Projeto não encontrado' }).code(404);
     }
-    res.json({ message: 'Projeto removido com sucesso' });
+    return { message: 'Projeto removido com sucesso' };
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover projeto' });
+    return handleError(h, error, 'Erro ao remover projeto');
   }
 };

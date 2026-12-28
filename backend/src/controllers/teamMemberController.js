@@ -1,94 +1,106 @@
 const TeamMember = require('../models/teamMemberModel');
 const Project = require('../models/projectModel');
+const { isValidObjectId, pick, handleError } = require('../utils/http');
 
-// GET /api/team-members - Listar todos os membros da equipe
-exports.getAllTeamMembers = async (req, res) => {
+const MEMBER_FIELDS = ['name', 'email', 'role', 'project', 'user'];
+
+exports.getAllTeamMembers = async (request, h) => {
   try {
-    const members = await TeamMember.find({}).sort({ createdAt: -1 });
-    res.json(members);
+    const members = await TeamMember.find({})
+      .populate('project', 'name status')
+      .sort({ createdAt: -1 });
+    return members;
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar membros da equipe' });
+    return handleError(h, error, 'Erro ao listar membros da equipe');
   }
 };
 
-// POST /api/team-members - Vincular membro a um projeto
-exports.createTeamMember = async (req, res) => {
+exports.createTeamMember = async (request, h) => {
   try {
-    const { name, email, role, project } = req.body;
-    
-    // Verificar se o projeto existe
+    const { name, email, role, project, user } = request.payload || {};
+
+    if (!project) {
+      return h.response({ error: 'Projeto é obrigatório' }).code(400);
+    }
+    if (!isValidObjectId(project)) {
+      return h.response({ error: 'ID do projeto inválido' }).code(400);
+    }
+
     const projectDoc = await Project.findById(project);
     if (!projectDoc) {
-      return res.status(404).json({ error: 'Projeto não encontrado' });
+      return h.response({ error: 'Projeto não encontrado' }).code(404);
     }
-    
-    // Verificar se o e-mail já existe
-    const existing = await TeamMember.findOne({ email });
-    if (existing) {
-      return res.status(400).json({ error: 'E-mail já cadastrado' });
+
+    if (email) {
+      const existing = await TeamMember.findOne({ email: String(email).trim().toLowerCase() });
+      if (existing) {
+        return h.response({ error: 'E-mail já cadastrado' }).code(400);
+      }
     }
-    
-    const member = new TeamMember({
-      name,
-      email,
-      role,
-      project,
-    });
-    
+
+    const member = new TeamMember(pick({ name, email, role, project, user }, MEMBER_FIELDS));
     const saved = await member.save();
-    
-    // Adicionar o membro à lista de membros do projeto
-    if (projectDoc.teamMembers.includes(saved._id)) {
-      // já incluso
-    } else {
+
+    if (!projectDoc.teamMembers.some((memberId) => memberId.toString() === saved._id.toString())) {
       projectDoc.teamMembers.push(saved._id);
       await projectDoc.save();
     }
-    
-    res.status(201).json(saved);
+
+    return h.response(saved).code(201);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(h, error, 'Erro ao criar membro da equipe');
   }
 };
 
-// GET /api/team-members/:id - Buscar membro por ID
-exports.getTeamMemberById = async (req, res) => {
+exports.getTeamMemberById = async (request, h) => {
   try {
-    const { id } = req.params;
-    const member = await TeamMember.findById(id);
-    if (!member) {
-      return res.status(404).json({ error: 'Membro da equipe não encontrado' });
+    const { id } = request.params;
+    if (!isValidObjectId(id)) {
+      return h.response({ error: 'ID inválido' }).code(400);
     }
-    res.json(member);
-  } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar membro' });
-  }
-};
-
-// PUT /api/team-members/:id - Atualizar membro da equipe
-exports.updateTeamMember = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updateData = req.body;
-    const member = await TeamMember.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
+    const member = await TeamMember.findById(id).populate('project', 'name status');
     if (!member) {
-      return res.status(404).json({ error: 'Membro da equipe não encontrado' });
+      return h.response({ error: 'Membro da equipe não encontrado' }).code(404);
     }
-    res.json(member);
+    return member;
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(h, error, 'Erro ao buscar membro');
   }
 };
 
-// DELETE /api/team-members/:id - Remover membro da equipe
-exports.deleteTeamMember = async (req, res) => {
+exports.updateTeamMember = async (request, h) => {
   try {
-    const { id } = req.params;
+    const { id } = request.params;
+    if (!isValidObjectId(id)) {
+      return h.response({ error: 'ID inválido' }).code(400);
+    }
+    const updateData = pick(request.payload, MEMBER_FIELDS);
+    if (updateData.project && !isValidObjectId(updateData.project)) {
+      return h.response({ error: 'ID do projeto inválido' }).code(400);
+    }
+    const member = await TeamMember.findByIdAndUpdate(id, updateData, {
+      new: true,
+      runValidators: true,
+    }).populate('project', 'name status');
+    if (!member) {
+      return h.response({ error: 'Membro da equipe não encontrado' }).code(404);
+    }
+    return member;
+  } catch (error) {
+    return handleError(h, error, 'Erro ao atualizar membro');
+  }
+};
+
+exports.deleteTeamMember = async (request, h) => {
+  try {
+    const { id } = request.params;
+    if (!isValidObjectId(id)) {
+      return h.response({ error: 'ID inválido' }).code(400);
+    }
     const member = await TeamMember.findByIdAndDelete(id);
     if (!member) {
-      return res.status(404).json({ error: 'Membro da equipe não encontrado' });
+      return h.response({ error: 'Membro da equipe não encontrado' }).code(404);
     }
-    // Remover o membro da lista do projeto
     if (member.project) {
       const project = await Project.findById(member.project);
       if (project) {
@@ -96,8 +108,8 @@ exports.deleteTeamMember = async (req, res) => {
         await project.save();
       }
     }
-    res.json({ message: 'Membro da equipe removido com sucesso' });
+    return { message: 'Membro da equipe removido com sucesso' };
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover membro' });
+    return handleError(h, error, 'Erro ao remover membro');
   }
 };

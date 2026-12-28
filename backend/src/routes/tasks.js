@@ -1,12 +1,42 @@
-const express = require('express');
-const router = express.Router();
 const taskController = require('../controllers/taskController');
 const authMiddleware = require('../middleware/auth');
 
-router.get('/', authMiddleware, taskController.getAllTasks);
-router.get('/:id', authMiddleware, taskController.getTaskById);
-router.post('/', authMiddleware, taskController.createTask);
-router.put('/:id', authMiddleware, taskController.updateTask);
-router.delete('/:id', authMiddleware, taskController.deleteTask);
+const authenticated = { pre: [{ method: authMiddleware }] };
 
-module.exports = router;
+module.exports = {
+  name: 'tasks-routes',
+  register(server) {
+    server.route([
+      {
+        method: 'GET',
+        path: '/',
+        options: authenticated,
+        handler: taskController.getAllTasks,
+      },
+      {
+        method: 'GET',
+        path: '/{id}',
+        options: authenticated,
+        handler: taskController.getTaskById,
+      },
+      {
+        method: 'POST',
+        path: '/',
+        options: authenticated,
+        handler: taskController.createTask,
+      },
+      {
+        method: 'PUT',
+        path: '/{id}',
+        options: authenticated,
+        handler: taskController.updateTask,
+      },
+      {
+        method: 'DELETE',
+        path: '/{id}',
+        options: authenticated,
+        handler: taskController.deleteTask,
+      },
+    ]);
+  },
+};
