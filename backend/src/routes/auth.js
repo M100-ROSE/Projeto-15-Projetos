@@ -1,8 +1,19 @@
-const express = require('express');
-const router = express.Router();
 const authController = require('../controllers/authController');
 
-router.post('/register', authController.register);
-router.post('/login', authController.login);
-
-module.exports = router;
+module.exports = {
+  name: 'auth-routes',
+  register(server) {
+    server.route([
+      {
+        method: 'POST',
+        path: '/register',
+        handler: authController.register,
+      },
+      {
+        method: 'POST',
+        path: '/login',
+        handler: authController.login,
+      },
+    ]);
+  },
+};

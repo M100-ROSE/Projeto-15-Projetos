@@ -1,12 +1,42 @@
-const express = require('express');
-const router = express.Router();
 const teamMemberController = require('../controllers/teamMemberController');
 const authMiddleware = require('../middleware/auth');
 
-router.get('/', authMiddleware, teamMemberController.getAllTeamMembers);
-router.post('/', authMiddleware, teamMemberController.createTeamMember);
-router.get('/:id', authMiddleware, teamMemberController.getTeamMemberById);
-router.put('/:id', authMiddleware, teamMemberController.updateTeamMember);
-router.delete('/:id', authMiddleware, teamMemberController.deleteTeamMember);
+const authenticated = { pre: [{ method: authMiddleware }] };
 
-module.exports = router;
+module.exports = {
+  name: 'team-members-routes',
+  register(server) {
+    server.route([
+      {
+        method: 'GET',
+        path: '/',
+        options: authenticated,
+        handler: teamMemberController.getAllTeamMembers,
+      },
+      {
+        method: 'POST',
+        path: '/',
+        options: authenticated,
+        handler: teamMemberController.createTeamMember,
+      },
+      {
+        method: 'GET',
+        path: '/{id}',
+        options: authenticated,
+        handler: teamMemberController.getTeamMemberById,
+      },
+      {
+        method: 'PUT',
+        path: '/{id}',
+        options: authenticated,
+        handler: teamMemberController.updateTeamMember,
+      },
+      {
+        method: 'DELETE',
+        path: '/{id}',
+        options: authenticated,
+        handler: teamMemberController.deleteTeamMember,
+      },
+    ]);
+  },
+};

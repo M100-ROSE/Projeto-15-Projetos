@@ -1,7 +1,7 @@
 {
   "name": "projeto-15-projetos-backend",
   "version": "1.0.0",
-  "description": "Gestão de Projetos — tarefas, prazos e cálculo de prazo.",
+  "description": "Gestão de Projetos — API Hapi para projetos, tarefas, equipe e estoque.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -13,8 +13,7 @@
     "mongoose": "^8.0.0",
     "dotenv": "^16.3.1",
     "jsonwebtoken": "^9.0.2",
-    "bcryptjs": "^2.4.3",
-    "express": "^4.18.2"
+    "bcryptjs": "^2.4.3"
   },
   "devDependencies": {
     "jest": "^29.7.0",
